@@ -1,6 +1,7 @@
-import { ITEMS, CATS, FLOORS, GRAVITY } from './catalog.js';
+import { ITEMS, CATS, FLOORS, GRAVITY, DECOR } from './catalog.js';
 import { TEMPLATES } from './templates.js';
 import * as S from './scene.js';
+import { generate, liven, STYLES } from './layouts.js';
 import { View } from './view.js';
 const $ = s => document.querySelector(s), D2 = 180 / Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 /* physics worker */
@@ -17,11 +18,11 @@ let toastT; const toast = (m, ms = 3200) => { const e = $('#toast'); e.textConte
 const snap = () => JSON.stringify(st.doc);
 function commit() { const s = snap(); if (s === hist[hi]) return; hist = hist.slice(0, hi + 1); hist.push(s); if (hist.length > 80) hist.shift(); hi = hist.length - 1; buttons(); check(); try { localStorage.setItem('room', JSON.stringify({ room: st.room, doc: st.doc })); } catch { /* private window */ } }
 function travel(d) { if (!hist[hi + d]) return; hi += d; st.doc = JSON.parse(hist[hi]); if (!sel()) st.sel = null; edit(); refresh(); check(); }
-function buttons() { $('#undo').disabled = hi <= 0 || st.mode !== 'edit'; $('#redo').disabled = hi >= hist.length - 1 || st.mode !== 'edit'; }
+function buttons() { $('#shuffle').hidden = !TEMPLATES[st.room].kind || st.mode !== 'edit'; $('#shuffle').disabled = st.busy; $('#undo').disabled = hi <= 0 || st.mode !== 'edit'; $('#redo').disabled = hi >= hist.length - 1 || st.mode !== 'edit'; }
 let checkT; function check() { clearTimeout(checkT); checkT = setTimeout(async () => { const doc = st.doc, p = await phys('overlaps', S.toSpec(doc)); if (doc !== st.doc) return; st.bad = new Set(p.flat().map(i => doc.objs[i]?.uid)); st.pair = p[0]?.map(i => doc.objs[i]); marks(); status(); }, 120); }
 /* drawing helpers */
 const marks = () => view.mark({ doc: st.doc, sel: st.sel, bad: st.bad, arrows: st.tab === 'predict' });
-function refresh() { view.sync(st.doc); marks(); panel(); shelf(); tools(); buttons(); status(); }
+function refresh() { view.sync(st.doc); view.setDecor(st.doc.shell); marks(); panel(); shelf(); tools(); buttons(); status(); }
 function tools() { const o = sel(); $('#tools').hidden = !o || st.mode !== 'edit'; $('#layBtn').hidden = !o || !ITEMS[o.id].lay; $('#layBtn').textContent = o?.lay ? 'Stand up' : 'Lay flat'; }
 function settle(o, r = S.riders(o, st.doc.objs)) { const y = o.p[1]; o.p[1] = S.restHeight(o, st.doc.objs.filter(b => !r.includes(b))); for (const b of r) b.p[1] += o.p[1] - y; }
 function resettle() { const a = [...st.doc.objs].sort((x, y) => x.p[1] + S.ext(x).lo[1] - y.p[1] - S.ext(y).lo[1]), done = []; for (const o of a) { o.p[1] = S.restHeight(o, done); done.push(o); } }
@@ -32,22 +33,30 @@ function shelf() {
     $('#cats').innerHTML = Object.entries(CATS).map(([k, n]) => `<button type="button" class="chip" data-cat="${k}" aria-pressed="${k === st.cat}">${n}</button>`).join(''); }
   c.querySelectorAll('[data-room]').forEach(b => b.setAttribute('aria-pressed', b.dataset.room === st.room));
 }
-function openRoom(k, doc, frame = true) { const t = TEMPLATES[k]; st.room = k; st.doc = doc || S.fromTemplate(t); for (const o of st.doc.objs) S.bump(o.uid); st.sel = doc ? null : st.doc.objs.find(o => o.act)?.uid ?? null; st.q = null; edit(); view.setDecor(t.decor); refresh(); if (frame) view.frame(t.cam); commit(); }
+function docFor(k) { const t = TEMPLATES[k]; if (!t.seed) return S.fromTemplate(t); const d = generate(t.kind, t.seed); if (t.act) Object.assign(d.objs.find(o => o.act).act, t.act); return d; }
+const camFor = ({ w, d }) => { const s = Math.max(w / 6.4, d / 5); return [2.9 * s, 2.9 * s, 4.7 * s, .05, .4, -.45 * s]; };
+const moved = async (doc, T = 4) => S.summary(await phys('run', { ...S.toSpec(doc, T), hz: 240 }), doc).filter(x => x.move > .04).length;
+async function newLayout() { // random rooms until PhysX confirms one: nothing overlaps, nothing moves by itself, and the action sets things moving
+  const k = TEMPLATES[st.room].kind; if (!k || st.busy) return; st.busy = true; buttons(); $('#shuffle').textContent = 'Arranging'; let best = null, top = -1;
+  try { for (let i = 0; i < 12 && top < 5; i++) { const seed = Math.floor(Math.random() * 1e9), d = generate(k, seed); if (!d || (await phys('overlaps', S.toSpec(d))).length) continue; const still = { ...d, objs: d.objs.map(o => ({ ...o, act: null })) }; if (await moved(still, 1.5)) continue; const m = await liven(d, seed, moved); if (m > top) { top = m; best = d; } } } catch (e) { toast('PhysX could not check the new layout: ' + e.message, 6000); }
+  st.busy = false; $('#shuffle').textContent = 'New layout'; buttons(); if (best) openRoom(st.room, best, true, true); else toast('No good layout found this time. Please try again.'); }
+function openRoom(k, doc, frame = true, fresh = false) { st.room = k; st.doc = doc || docFor(k); st.doc.shell ??= { ...S.SHELL, decor: TEMPLATES[k].decor || [] }; for (const o of st.doc.objs) S.bump(o.uid); st.sel = doc && !fresh ? null : st.doc.objs.find(o => o.act)?.uid ?? null; st.q = null; edit(); refresh(); if (frame) view.frame(!doc && TEMPLATES[k].cam || camFor(st.doc.shell)); commit(); }
 function add(id, x, z) {
   if (st.doc.objs.length >= 40) return toast('A room holds up to 40 objects.'); edit(); const o = S.make(id, x ?? 0, z ?? .4), e = S.ext(o), n = [(e.hi[0] - e.lo[0]) / 2, (e.hi[2] - e.lo[2]) / 2];
   if (x === undefined) { const free = (a, b) => st.doc.objs.every(u => { const f = S.ext(u); return a + n[0] < u.p[0] + f.lo[0] || a - n[0] > u.p[0] + f.hi[0] || b + n[1] < u.p[2] + f.lo[2] || b - n[1] > u.p[2] + f.hi[2]; });
-    search: for (let r = 0; r < 3; r += .15) for (let a = 0; a < 6.28; a += .5) { const u = r * Math.cos(a), v = .5 + r * Math.sin(a); if (Math.abs(u) + n[0] < S.ROOM.w / 2 - .05 && Math.abs(v) + n[1] < S.ROOM.d / 2 - .05 && free(u, v)) { o.p[0] = u; o.p[2] = v; break search; } } }
+    search: for (let r = 0; r < 3; r += .15) for (let a = 0; a < 6.28; a += .5) { const u = r * Math.cos(a), v = .5 + r * Math.sin(a); if (Math.abs(u) + n[0] < st.doc.shell.w / 2 - .05 && Math.abs(v) + n[1] < st.doc.shell.d / 2 - .05 && free(u, v)) { o.p[0] = u; o.p[2] = v; break search; } } }
   o.p[1] = S.restHeight(o, st.doc.objs); st.doc.objs.push(o); st.sel = o.uid; return o;
 }
+function inside() { const { w, d } = st.doc.shell; for (const o of st.doc.objs) { const e = S.ext(o), x = Math.max(-w / 2 + .01 - e.lo[0], Math.min(w / 2 - .01 - e.hi[0], o.p[0])), z = Math.max(-d / 2 + .01 - e.lo[2], Math.min(d / 2 - .01 - e.hi[2], o.p[2])); o.p[0] = x; o.p[2] = z; } resettle(); }
 /* right panel */
 const slider = (k, label, v, lo, hi, txt, log) => `<div class="sl"><div><label for="r-${k}">${label}</label><output id="o-${k}">${txt}</output></div><input type="range" id="r-${k}" data-r="${k}" min="0" max="1000" value="${Math.round(1000 * (log ? Math.log(v / lo) / Math.log(hi / lo) : (v - lo) / (hi - lo)))}"></div>`;
 const opts = (k, list, cur) => `<div class="opts">${list.map(([v, n, s]) => `<button type="button" data-o="${k}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${n}${s ? `<span>${s}</span>` : ''}</button>`).join('')}</div>`, seg = (k, list, cur) => `<div class="seg wide">${list.map(([v, n]) => `<button type="button" data-o="${k}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${n}</button>`).join('')}</div>`;
 const R = { // sliders: [lowest, highest, logarithmic, text, setter]
   m: o => [ITEMS[o.id].m / 5, ITEMS[o.id].m * 5, 1, kg], f: () => [.05, 1.2, 0, v => v.toFixed(2)], b: () => [0, .95, 0, v => v.toFixed(2)], size: () => [.6, 1.6, 0, v => Math.round(v * 100) + '%'],
-  F: o => [view.maxF(o) / 60, view.maxF(o), 1, newton], v: () => [.3, 10, 0, v => v.toFixed(1) + ' m/s'], up: () => [0, 75, 0, v => Math.round(v) + '°'], h: () => [.1, 1.6, 0, v => v.toFixed(2) + ' m'], dist: () => [.3, 2.5, 0, v => v.toFixed(1) + ' m'] };
+  F: o => [view.maxF(o) / 60, view.maxF(o), 1, newton], v: () => [.3, 10, 0, v => v.toFixed(1) + ' m/s'], up: () => [0, 75, 0, v => Math.round(v) + '°'], h: () => [.1, 1.6, 0, v => v.toFixed(2) + ' m'], dist: () => [.3, 2.5, 0, v => v.toFixed(1) + ' m'], w: () => [3.4, 9, 0, v => v.toFixed(1) + ' m'], d: () => [3.4, 8, 0, v => v.toFixed(1) + ' m'] };
 const sl = (k, label, v, o) => { const [a, b, g, t] = R[k](o); return slider(k, label, clamp(v, a, b), a, b, t(v), g); };
 const describe = (o, a = o.act) => a.kind === 'push' ? `Push, ${newton(a.F)} for 0.25 s` : a.kind === 'throw' ? `Throw, ${a.v.toFixed(1)} m/s` : `Drop from ${a.h.toFixed(2)} m`;
-const roomPanel = () => `<h3>Floor</h3>${opts('floor', Object.entries(FLOORS).map(([k, f]) => [k, f.name]), st.doc.floor).replace('opts', 'opts two')}<h3>Gravity</h3>${seg('gravity', Object.entries(GRAVITY).map(([k, g]) => [k, g.name]), st.doc.gravity)}`;
+const roomPanel = () => `<h3>Room size</h3>${sl('w', 'Width', st.doc.shell.w)}${sl('d', 'Depth', st.doc.shell.d)}<h3>Floor</h3>${opts('floor', Object.entries(FLOORS).map(([k, f]) => [k, f.name]), st.doc.floor).replace('opts', 'opts two')}<h3>Gravity</h3>${seg('gravity', Object.entries(GRAVITY).map(([k, g]) => [k, g.name]), st.doc.gravity)}`;
 function panel() {
   const P = $('#panel'), o = sel(); if (st.tab === 'explain') return P.innerHTML = explainPanel(o);
   if (!o) { const a = st.doc.objs.filter(x => x.act); return P.innerHTML = `<h2>${TEMPLATES[st.room].name}</h2><p class="sub">Click an object to change it, or drag it somewhere else.</p><h3>Actions</h3>${a.length ? `<ul class="list">${a.map(x => `<li><button type="button" data-pick="${x.uid}">${name(x)}<span>${describe(x)}</span></button></li>`).join('')}</ul>` : '<p class="sub">Nothing is pushed or thrown yet. Click an object to choose what happens to it.</p>'}${roomPanel()}`; }
@@ -84,17 +93,19 @@ async function makeMotion() {
 }
 const ICON = { play: '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' }, icon = () => { $('#play').innerHTML = st.play ? ICON.pause : ICON.play; $('#play').setAttribute('aria-label', st.play ? 'Pause' : 'Play'); };
 /* sharing */
-const pack = () => btoa(unescape(encodeURIComponent(JSON.stringify([st.room, st.doc.floor, st.doc.gravity, st.doc.objs.map(o => [o.id, +o.p[0].toFixed(3), +o.p[1].toFixed(4), +o.p[2].toFixed(3), o.turn, o.lay, +o.size.toFixed(2), +o.m.toFixed(4), +o.f.toFixed(2), +o.b.toFixed(2), o.fixed, o.act])])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pack = () => btoa(unescape(encodeURIComponent(JSON.stringify([st.room, st.doc.floor, st.doc.gravity, st.doc.objs.map(o => [o.id, +o.p[0].toFixed(4), +o.p[1].toFixed(4), +o.p[2].toFixed(4), o.turn, o.lay, +o.size.toFixed(2), +o.m.toFixed(4), +o.f.toFixed(2), +o.b.toFixed(2), o.fixed, o.act]), st.doc.shell])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const num = (x, a, b, d) => Number.isFinite(x) ? clamp(x, a, b) : d;
-function unpack(s) { const [room, floor, gravity, l] = JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))), own = (t, k) => Object.prototype.hasOwnProperty.call(t, k); if (!own(TEMPLATES, room) || !own(FLOORS, floor) || !own(GRAVITY, gravity)) throw 0;
-  const objs = l.slice(0, 40).filter(a => own(ITEMS, a[0])).map(([id, x, y, z, turn, lay, size, m, f, b, fixed, a]) => { const it = ITEMS[id], o = S.make(id, num(x, -3.2, 3.2, 0), num(z, -2.5, 2.5, 0), num(turn, -720, 720, 0), { lay: lay && it.lay, size: it.shape ? num(size, .6, 1.6, 1) : 1, m: num(m, it.m / 5, it.m * 5, it.m), f: num(f, .05, 1.2, it.f), b: num(b, 0, .95, it.b), fixed }); o.p[1] = num(y, 0, 2.6, 0);
-    if (a && ['push', 'throw', 'drop'].includes(a.kind)) o.act = { kind: a.kind, dir: num(a.dir, -720, 720, 0), F: num(a.F, 0, it.m * 24, it.m * 6), at: [0, 1, 2].includes(a.at) ? a.at : 1, v: num(a.v, .3, 10, 4), up: num(a.up, 0, 75, 20), h: num(a.h, .1, 1.6, .6) }; return o; }); return [room, { floor, gravity, objs }]; }
+function unpack(s) { const [room, floor, gravity, l, sh] = JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))), own = (t, k) => Object.prototype.hasOwnProperty.call(t, k); if (!own(TEMPLATES, room) || !own(FLOORS, floor) || !own(GRAVITY, gravity)) throw 0;
+  const objs = l.slice(0, 40).filter(a => own(ITEMS, a[0])).map(([id, x, y, z, turn, lay, size, m, f, b, fixed, a]) => { const it = ITEMS[id], o = S.make(id, num(x, -4.5, 4.5, 0), num(z, -4, 4, 0), num(turn, -720, 720, 0), { lay: lay && it.lay, size: it.shape ? num(size, .6, 1.6, 1) : 1, m: num(m, it.m / 5, it.m * 5, it.m), f: num(f, .05, 1.2, it.f), b: num(b, 0, .95, it.b), fixed }); o.p[1] = num(y, 0, 2.6, 0);
+    if (a && ['push', 'throw', 'drop'].includes(a.kind)) o.act = { kind: a.kind, dir: num(a.dir, -720, 720, 0), F: num(a.F, 0, it.m * 24, it.m * 6), at: [0, 1, 2].includes(a.at) ? a.at : 1, v: num(a.v, .3, 10, 4), up: num(a.up, 0, 75, 20), h: num(a.h, .1, 1.6, .6) }; return o; }); const t = { ...S.SHELL, ...TEMPLATES[room].shell, decor: TEMPLATES[room].decor || [] }, side = x => ['left', 'right', 'back', 'front'].includes(x);
+  const shell = !sh ? t : { w: num(sh.w, 3.4, 9, t.w), d: num(sh.d, 3.4, 8, t.d), style: own(STYLES, sh.style) ? sh.style : t.style, door: side(sh.door) ? sh.door : null, win: (sh.win || []).slice(0, 3).filter(q => side(q.side)).map(q => ({ side: q.side, u: num(q.u, -4, 4, 0), w: num(q.w, .6, 2.4, 1.5), h: num(q.h, .6, 1.6, 1.2) })), decor: (sh.decor || []).slice(0, 12).filter(q => DECOR.includes(q[0])).map(q => [q[0], num(q[1], -4.5, 4.5, 0), num(q[2], -4, 4, 0), num(q[3], -720, 720, 0)]) };
+  return [room, { floor, gravity, objs, shell }]; }
 /* events */
 function bind() {
   const cv = view.cv; let drag = null, cardDrag = null;
   const at = e => { const b = cv.getBoundingClientRect(); return view.ray(e.clientX - b.left, e.clientY - b.top).ray; }, onPlane = (r, y) => { const t = (y - r.origin.y) / r.direction.y; return t > 0 && t < 40 ? [r.origin.x + r.direction.x * t, r.origin.z + r.direction.z * t] : null; };
   const pick = r => { let b = null, d = 1e9; for (const o of st.doc.objs) { const h = S.rayHit(o, r.origin.toArray(), r.direction.toArray()); if (h && h[0] > 0 && h[0] < d) { d = h[0]; b = o; } } return b && { o: b, y: r.origin.y + r.direction.y * d }; };
-  const moveTo = (o, r, x, z) => { const e = S.ext(o), w = S.ROOM.w / 2 - .01, d = S.ROOM.d / 2 - .01; x = clamp(x, -w - e.lo[0], w - e.hi[0]); z = clamp(z, -d - e.lo[2], d - e.hi[2]); const dx = x - o.p[0], dz = z - o.p[2]; o.p[0] = x; o.p[2] = z; for (const b of r) { b.p[0] += dx; b.p[2] += dz; } settle(o, r); view.start(st.doc); marks(); };
+  const moveTo = (o, r, x, z) => { const e = S.ext(o), w = st.doc.shell.w / 2 - .01, d = st.doc.shell.d / 2 - .01; x = clamp(x, -w - e.lo[0], w - e.hi[0]); z = clamp(z, -d - e.lo[2], d - e.hi[2]); const dx = x - o.p[0], dz = z - o.p[2]; o.p[0] = x; o.p[2] = z; for (const b of r) { b.p[0] += dx; b.p[2] += dz; } settle(o, r); view.start(st.doc); marks(); };
   const grab = (o, y, r) => { const p = onPlane(r, y); drag = p && { o, y, off: [o.p[0] - p[0], o.p[2] - p[1]], riders: S.riders(o, st.doc.objs), moved: false }; };
   cv.addEventListener('pointerdown', e => { if (e.button || !st.doc) return; down = [e.clientX, e.clientY]; if (st.mode !== 'edit') return; const r = at(e);
     if (view.handle && st.tab === 'predict') { const h = view.handle, c = h.mesh.position, v = c.clone().sub(r.origin), t = v.dot(r.direction); if (v.addScaledVector(r.direction, -t).length() < (e.pointerType === 'touch' ? .16 : .09)) { drag = { aim: h }; } }
@@ -111,7 +122,7 @@ function bind() {
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
   $('#shelf').addEventListener('pointerdown', e => { const c = e.target.closest('[data-add]'); skip = false; if (c && e.pointerType === 'mouse' && !e.button) { e.preventDefault(); cardDrag = { id: c.dataset.add, x: e.clientX, y: e.clientY }; } });
   $('#shelf').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.shelf) { st.shelf = d.shelf; shelf(); } else if (d.cat) { st.cat = d.cat; shelf(); } else if (d.room) openRoom(d.room); else if (d.add && !skip) { if (add(d.add)) { refresh(); commit(); } } });
-  $('#panel').addEventListener('input', e => { const k = e.target.dataset.r, o = sel(); if (!k || !o) return; const [a, b, g, t] = R[k](o), u = e.target.value / 1000, v = g ? a * (b / a) ** u : a + (b - a) * u; $('#o-' + k).textContent = t(v); if (k === 'dist') { st.ex.dist = v; return; } if (st.mode !== 'edit') { edit(); } if (k in o) { o[k] = v; if (k === 'size') { view.sync(st.doc); settle(o); } } else o.act[k] = v; view.start(st.doc); marks(); });
+  $('#panel').addEventListener('input', e => { const k = e.target.dataset.r, o = sel(), room = k === 'w' || k === 'd'; if (!k || !o && !room) return; const [a, b, g, t] = R[k](o), u = e.target.value / 1000, v = g ? a * (b / a) ** u : a + (b - a) * u; $('#o-' + k).textContent = t(v); if (k === 'dist') { st.ex.dist = v; return; } if (st.mode !== 'edit') { edit(); } if (room) { st.doc.shell = { ...st.doc.shell, [k]: +v.toFixed(2) }; inside(); view.sync(st.doc); view.setDecor(st.doc.shell); return marks(); } if (k in o) { o[k] = v; if (k === 'size') { view.sync(st.doc); settle(o); } } else o.act[k] = v; view.start(st.doc); marks(); });
   $('#panel').addEventListener('change', e => { const o = sel(); if (e.target.id === 'fixed') { edit(); o.fixed = e.target.checked ? 1 : 0; } if (e.target.dataset.r !== 'dist') { view.start(st.doc); marks(); status(); commit(); } });
   $('#panel').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const o = sel(), d = b.dataset; if (b.id === 'make') return makeMotion(); if (b.id === 'reveal') { st.q.open = true; return panel(); } if (d.pick) { edit(); st.sel = +d.pick; return refresh(); } if (!d.o) return;
     if (d.o === 'what' || d.o === 'ask') st.ex[d.o] = d.v; else if (d.o === 'exdir') st.ex.dir = +d.v;
@@ -122,7 +133,7 @@ function bind() {
   $('#tools').addEventListener('click', e => { const t = e.target.closest('[data-t]'); if (t) tool(t.dataset.t); });
   addEventListener('keydown', e => { if (e.target.matches('input,select') || $('#dlg').open) return; const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey; if (c && k === 'z') { e.preventDefault(); return travel(e.shiftKey ? 1 : -1); } if (c) return; const t = { q: 'left', e: 'right', d: 'copy', delete: 'del', backspace: 'del' }[k]; if (t) tool(t); else if (k === 'escape') { edit(); st.sel = null; refresh(); } });
   $('#tabs').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (!t) return; st.tab = t.dataset.tab; document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b === t)); edit(); if (st.tab === 'explain' && !ITEMS[sel()?.id]) st.sel = st.doc.objs.find(o => !o.fixed)?.uid; refresh(); });
-  $('#run').onclick = run; $('#edit').onclick = () => { edit(); refresh(); }; $('#undo').onclick = () => travel(-1); $('#redo').onclick = () => travel(1); $('#how').onclick = () => $('#dlg').showModal();
+  $('#run').onclick = run; $('#edit').onclick = () => { edit(); refresh(); }; $('#undo').onclick = () => travel(-1); $('#shuffle').onclick = newLayout; $('#redo').onclick = () => travel(1); $('#how').onclick = () => $('#dlg').showModal();
   $('#play').onclick = () => { if (!st.play && st.t >= +$('#scrub').max - .01) st.t = 0; st.play = !st.play; icon(); }; $('#scrub').oninput = e => { st.t = +e.target.value; st.play = false; icon(); view.dirty = true; };
   $('#layout').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; st.layout = b.dataset.l; $('#layout').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); modeUI(); };
   $('#share').onclick = async () => { const u = location.origin + location.pathname + '#r=' + pack(); try { await navigator.clipboard.writeText(u); toast('Link copied. It opens this exact room.'); } catch { history.replaceState(null, '', u); toast('The link to this room is now in the address bar.'); } };
@@ -137,4 +148,4 @@ async function main() {
   openRoom(k, doc); await view.ready(st.doc.objs); $('#load').remove(); requestAnimationFrame(loop); document.body.dataset.ready = 1; phys('ping').catch(e => toast('PhysX could not start in this browser: ' + e.message, 0));
 }
 main().catch(e => { const l = $('#load'); if (l) l.textContent = 'The 3D view could not start. Please try a recent version of Chrome, Edge, Firefox or Safari.'; console.error(e); });
-window.portal = { st, get view() { return view; }, openRoom, run, refresh };
+window.portal = { st, get view() { return view; }, openRoom, run, refresh, newLayout, rooms: Object.keys(TEMPLATES) };

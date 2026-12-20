@@ -11,7 +11,7 @@ objects (weight, grip, bounce), push, throw or drop them, and watch what happens
 | File | What it holds |
 | --- | --- |
 | `js/catalog.js` | Objects with their default mass, friction and bounce; floors; gravity |
-| `js/templates.js` | The starting rooms |
+| `js/templates.js`, `js/layouts.js` | The starting rooms, and the generator behind "New layout" (14 kinds of rooms, each layout checked in PhysX) |
 | `js/scene.js` | Scene logic: resting heights, picking, the plain-data scene PhysX runs |
 | `js/view.js`, `js/app.js` | Drawing and the interface |
 

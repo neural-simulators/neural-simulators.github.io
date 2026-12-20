@@ -8,7 +8,7 @@ header{display:flex;align-items:center;gap:20px;padding:8px 16px;border-bottom:1
 .seg [aria-pressed=true],.seg [aria-selected=true]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}.seg.wide{display:flex}.seg.wide button{flex:1;padding-inline:6px}
 main{flex:1;min-height:0;display:grid;grid-template-columns:236px minmax(0,1fr) 300px}
 .shelf{border-right:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:auto;align-content:start;flex:1;padding:2px}.cards.rooms{grid-template-columns:1fr}
+.cards{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;gap:8px;overflow:auto;align-content:start;flex:1;padding:2px}.cards.rooms{grid-template-columns:1fr}
 .card{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px;text-align:center;font-size:13px;touch-action:manipulation;user-select:none}.card:hover{border-color:#b9bec9}.card img{display:block;width:100%;aspect-ratio:1;object-fit:contain;pointer-events:none}
 .rooms .card{text-align:left;padding:0 0 8px;overflow:hidden}.rooms .card img{aspect-ratio:16/10;object-fit:cover;background:var(--soft)}.rooms .card b,.rooms .card span{display:block;padding:0 10px}.rooms .card b{padding-top:7px;font-size:14px}.rooms .card span{color:var(--mute)}.rooms .card[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;min-height:32px;font-size:13px}.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}

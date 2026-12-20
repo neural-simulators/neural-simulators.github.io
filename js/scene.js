@@ -1,6 +1,7 @@
 // Scene logic without any drawing: shapes, resting heights, picking, and the plain-data scene that PhysX runs.
 import { ITEMS, FLOORS, GRAVITY } from './catalog.js';
-export const ROOM = { w: 6.4, d: 5, h: 2.6 };            // metres; x to the right, y up, z towards the viewer
+export { ITEMS };
+export const SHELL = { w: 6.4, d: 5, style: 'linen', win: [{ side: 'left', u: -.2, w: 1.7, h: 1.35 }], door: 'right', decor: [] }, HIGH = 2.6; // metres; x to the right, y up, z towards the viewer
 const RAD = Math.PI / 180, shapes = {}; let COL = {};
 export const setColliders = c => { COL = c; };
 export const rot = (q, v) => { const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]);
@@ -76,9 +77,13 @@ export function make(id, x, z, turn = 0, opt = {}) {
 export const bump = n => { next = Math.max(next, n + 1); };
 export function fromTemplate(t) {
   const objs = []; for (const [id, x, z, turn, opt] of t.o) { const o = make(id, x, z, turn, opt); o.p[1] = restHeight(o, objs); objs.push(o); }
-  return { floor: t.floor, gravity: 'earth', objs };
+  return { floor: t.floor, gravity: 'earth', objs, shell: { ...SHELL, ...t.shell, decor: t.decor } };
 }
-export const WALLS = [[[0, 1.5, -ROOM.d / 2 - .1], [ROOM.w / 2 + .2, 2, .1]], [[0, 1.5, ROOM.d / 2 + .1], [ROOM.w / 2 + .2, 2, .1]], [[-ROOM.w / 2 - .1, 1.5, 0], [.1, 2, ROOM.d / 2]], [[ROOM.w / 2 + .1, 1.5, 0], [.1, 2, ROOM.d / 2]]];
+export function walls({ w, d, style }) { // what PhysX sees; outdoors there is only a hedge at the back and on the left
+  const back = [[0, 1.5, -d / 2 - .1], [w / 2 + .2, 2, .1]], left = [[-w / 2 - .1, 1.5, 0], [.1, 2, d / 2]];
+  if (style === 'outdoor') return [[[0, .45, -d / 2 - .15], [w / 2 + .3, .45, .15]], [[-w / 2 - .15, .45, 0], [.15, .45, d / 2]]];
+  return [back, [[0, 1.5, d / 2 + .1], [w / 2 + .2, 2, .1]], left, [[w / 2 + .1, 1.5, 0], [.1, 2, d / 2]]];
+}
 export const AT = [.15, .5, .92];
 export function actionPoint(o, at = 1) { const e = ext(o); return [(e.lo[0] + e.hi[0]) / 2, e.lo[1] + (e.hi[1] - e.lo[1]) * AT[at], (e.lo[2] + e.hi[2]) / 2]; }
 export function action(o, i, a = o.act) {
@@ -92,7 +97,7 @@ export function toSpec(doc, T = 6) {
     if (s.sphere) return { ...b, shape: 'sphere', r: s.sphere * z }; if (s.box) return { ...b, shape: 'box', half: s.box.map(x => x * z) };
     return { ...b, shape: 'hull', parts: z === 1 ? s.parts : s.parts.map(v => v.map(x => x * z)) }; });
   const F = FLOORS[doc.floor];
-  return { gravity: GRAVITY[doc.gravity].g, floor: { friction: F.f, bounce: F.b }, statics: WALLS.map(([p, half]) => ({ p, half })), bodies, actions: doc.objs.map((o, i) => action(o, i)).filter(Boolean), T, fps: 60, hz: 480 };
+  return { gravity: GRAVITY[doc.gravity].g, floor: { friction: F.f, bounce: F.b }, statics: walls(doc.shell || SHELL).map(([p, half]) => ({ p, half })), bodies, actions: doc.objs.map((o, i) => action(o, i)).filter(Boolean), T, fps: 60, hz: 480 };
 }
 export function summary(r, doc) { // per object: how far its centre ended from the start, how far it turned, highest drop
   return doc.objs.map((o, i) => { const a = i * 7, b = ((r.frames - 1) * r.n + i) * 7, p = r.poses, d = Math.abs(p[a + 3] * p[b + 3] + p[a + 4] * p[b + 4] + p[a + 5] * p[b + 5] + p[a + 6] * p[b + 6]);

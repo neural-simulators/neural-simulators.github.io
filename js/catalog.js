@@ -29,5 +29,5 @@ export const ITEMS = {
   can: G('Paint tin', 'shapes', 1.3, .45, .25, { shape: 'hull', look: 'tin', parts: [Array.from({ length: 48 }, (_, i) => { const a = (i >> 1) * Math.PI / 12; return [.075 * Math.cos(a), (i & 1 ? 1 : -1) * .085, .075 * Math.sin(a)]; }).flat()] })
 };
 export const DECOR = ['rug_01', 'rug_02', 'mat', 'picture_01', 'picture_02', 'picture_03', 'picture_04'];
-export const FLOORS = { wood: { name: 'Wood', f: .75, b: .75 }, carpet: { name: 'Carpet', f: 1.1, b: .45 }, tile: { name: 'Tile', f: .6, b: .85 }, ice: { name: 'Ice', f: .08, b: .7 } };
+export const FLOORS = { wood: { name: 'Wood', f: .75, b: .75 }, carpet: { name: 'Carpet', f: 1.1, b: .45 }, tile: { name: 'Tile', f: .6, b: .85 }, concrete: { name: 'Concrete', f: .9, b: .8 }, grass: { name: 'Grass', f: .95, b: .35 }, ice: { name: 'Ice', f: .08, b: .7 } };
 export const GRAVITY = { earth: { name: 'Earth', g: 9.81 }, mars: { name: 'Mars', g: 3.71 }, moon: { name: 'Moon', g: 1.62 } };
