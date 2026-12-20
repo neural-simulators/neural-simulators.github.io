@@ -35,3 +35,4 @@ dialog{border:0;border-radius:16px;max-width:min(560px,calc(100% - 32px));paddin
 @media(max-width:1080px){main{grid-template-columns:200px minmax(0,1fr) 260px}.cards{grid-template-columns:1fr 1fr}}
 @media(max-width:860px){html,body{height:auto}body{display:block}header{flex-wrap:wrap;gap:8px 12px}main{display:flex;flex-direction:column}.stage{order:0;padding:10px 12px}.view{flex:none;height:min(105vw,62vh)}.shelf{order:1;border:0;border-top:1px solid var(--line)}aside{order:2;border:0;border-top:1px solid var(--line)}.cards,.cards.rooms{display:flex;overflow-x:auto}.card{flex:0 0 104px}.rooms .card{flex-basis:190px}.tools button{padding:8px 7px;font-size:13px}nav button{padding:8px}}
 .opts.two{grid-template-columns:1fr 1fr}
+.line .nw{color:var(--nw)}

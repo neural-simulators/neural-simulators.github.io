@@ -4,7 +4,7 @@ import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
 import { ITEMS } from './catalog.js';
-import { HIGH, ext, quat, shape, actionPoint, dirVec } from './scene.js';
+import { HIGH, ext, quat, shape, actionPoint, dirVec, maxF, pusher } from './scene.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), BLUE = 0x2457d6, WARN = 0xd9541e;
 const day = { sky: 'sky', env: .42, hemi: .55, sun: 2.7, tint: 0xfff1dc };
 const LOOKS = { linen: { ...day, wall: 0xece7de, side: 0xc9d3d6 }, sage: { ...day, wall: 0xdfe3d6, side: 0xa9b8a2 }, clay: { ...day, wall: 0xecd9c8, side: 0xcf9d80 }, white: { ...day, wall: 0xf5f5f3, side: 0xe8eaec, floor: 0xd9c6ab }, brick: { ...day, brick: 1, wall: 0xb06a50, side: 0xe6e0d6, floor: 0xb8a48c },
@@ -70,8 +70,9 @@ export class View {
     for (const o of doc.objs) { let m = this.mesh.get(o.uid); if (m && m.userData.id !== o.id) { this.objs.remove(m); m = null; } if (!m) { m = this.build(o.id); m.userData.id = o.id; this.mesh.set(o.uid, m); this.objs.add(m); } m.scale.setScalar(o.size || 1); }
     this.shell(doc.shell, doc.floor); this.start(doc); this.dirty = true;
   }
-  start(doc) { for (const o of doc.objs) { const m = this.mesh.get(o.uid), q = quat(o); m.position.set(o.p[0], o.p[1] + (o.act?.kind === 'drop' ? o.act.h : 0), o.p[2]); m.quaternion.set(...q); } }
-  pose(doc, r, t) { const f = Math.min(r.frames - 1, t * r.fps), a = Math.floor(f), b = Math.min(r.frames - 1, a + 1), u = f - a, p = r.poses, q = new T.Quaternion(); doc.objs.forEach((o, i) => { const m = this.mesh.get(o.uid), k = (a * r.n + i) * 7, l = (b * r.n + i) * 7; m.position.set(p[k] + (p[l] - p[k]) * u, p[k + 1] + (p[l + 1] - p[k + 1]) * u, p[k + 2] + (p[l + 2] - p[k + 2]) * u); m.quaternion.set(p[k + 3], p[k + 4], p[k + 5], p[k + 6]).slerp(q.set(p[l + 3], p[l + 4], p[l + 5], p[l + 6]), u); }); }
+  pusherAt(p, q) { if (!this.tool) { const g = this.tool = new T.Group(), m = new T.MeshStandardMaterial({ color: 0xf2a51d, roughness: .45 }), b = new T.Mesh(new T.BoxGeometry(.1, .1, .12), m), rod = new T.Mesh(new T.CylinderGeometry(.016, .016, .55, 14), new T.MeshStandardMaterial({ color: 0x555b66, metalness: .7, roughness: .35 })); rod.rotation.z = Math.PI / 2; rod.position.x = -.32; b.castShadow = rod.castShadow = true; g.add(b, rod); this.s.add(g); } this.tool.visible = !!p; if (p) { this.tool.position.set(p[0], p[1], p[2]); this.tool.quaternion.set(q[0], q[1], q[2], q[3]); } }
+  start(doc) { const i = doc.objs.findIndex(o => o.act?.kind === 'push' && !o.fixed), t = i < 0 ? null : pusher(doc.objs[i], i, doc.objs[i].act); this.pusherAt(t?.p, t?.q); for (const o of doc.objs) { const m = this.mesh.get(o.uid), q = quat(o); m.position.set(o.p[0], o.p[1] + (o.act?.kind === 'drop' ? o.act.h : 0), o.p[2]); m.quaternion.set(...q); } }
+  pose(doc, r, t) { const f = Math.min(r.frames - 1, t * r.fps), a = Math.floor(f), b = Math.min(r.frames - 1, a + 1), u = f - a, p = r.poses, q = new T.Quaternion(); if (r.n > doc.objs.length) { const k = (a * r.n + r.n - 1) * 7, l = (b * r.n + r.n - 1) * 7; this.pusherAt([0, 1, 2].map(j => p[k + j] + (p[l + j] - p[k + j]) * u), [3, 4, 5, 6].map(j => p[k + j])); } else this.pusherAt(null); doc.objs.forEach((o, i) => { const m = this.mesh.get(o.uid), k = (a * r.n + i) * 7, l = (b * r.n + i) * 7; m.position.set(p[k] + (p[l] - p[k]) * u, p[k + 1] + (p[l + 1] - p[k + 1]) * u, p[k + 2] + (p[l + 2] - p[k + 2]) * u); m.quaternion.set(p[k + 3], p[k + 4], p[k + 5], p[k + 6]).slerp(q.set(p[l + 3], p[l + 4], p[l + 5], p[l + 6]), u); }); }
   async setDecor({ decor: list, d: depth }) { const run = this.decorRun = (this.decorRun || 0) + 1, key = JSON.stringify([list, depth]); if (key === this.decorKey) return; this.decorKey = key; this.decor.clear(); for (const [id, x, y, turn = 0] of list) { const o = (await this.load(id)).clone(); if (run !== this.decorRun) return; const flat = !id.startsWith('picture'); o.traverse(m => { if (m.isMesh) m.castShadow = !flat; }); o.position.set(x, flat ? .012 : y, flat ? y : -depth / 2 + .025); o.rotation.y = turn * Math.PI / 180; this.decor.add(o); } this.dirty = true; }
   mark({ doc, sel, bad, arrows }) { // outline of the chosen object, red outlines for overlaps, arrows for the actions
     this.marks.traverse(o => { o.geometry?.dispose?.(); }); this.marks.clear(); this.handle = null;
@@ -86,7 +87,7 @@ export class View {
     put(new T.CylinderGeometry(.014, .014, len, 10), len / 2); put(new T.ConeGeometry(.045, .11, 20), len + .05); if (on) { const h = put(new T.SphereGeometry(.05, 20, 14), len + .16); this.handle = { mesh: h, from, hx, y: h.position.y, base: V(o.p[0] + p[0], 0, o.p[2] + p[2]) }; }
   }
   frac(o, a) { return a.kind === 'throw' ? a.v / 10 : Math.sqrt(a.F / this.maxF(o)); }
-  maxF(o) { return Math.max(4, ITEMS[o.id].m * 24); }
+  maxF(o) { return maxF(o); }
   drawPaths(doc, r, moved) { this.paths.traverse(o => o.geometry?.dispose?.()); this.paths.clear(); doc.objs.forEach((o, i) => { if (!moved[i]) return; const pts = []; for (let f = 0; f < r.frames; f += 3) { const k = (f * r.n + i) * 7; pts.push(V(r.poses[k], r.poses[k + 1], r.poses[k + 2])); } this.paths.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0x2457d6, transparent: true, opacity: .55 }))); }); }
   rects(w, h) { if (this.mode !== 'both') return [[0, 0, w, h]]; return w > h * 1.05 ? [[0, 0, w / 2, h], [w / 2, 0, w / 2, h]] : [[0, 0, w, h / 2], [0, h / 2, w, h / 2]]; }
   pull() { const r = this.rects(this.cv.clientWidth || 800, this.cv.clientHeight || 500)[0]; return Math.max(1, 1.35 * r[3] / r[2]) ** .7; } // step back for narrow panes
