@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuWorld portal</title>
+<meta name="claude:search" content="A design skeleton for a public NeuWorld web portal. Visitors pick a scene such as dominoes or a ramp, click objects to change their asset, mass, friction and bounce, choose an action, and press Run to watch the learned simulator's prediction next to the PhysX simulation, side by side or overlaid. Minimal white interface with a 3D view, a timeline and a settings panel, like a physics playground or sandbox demo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--ink:#10131a;--mute:#5b6270;--line:#e3e6eb;--soft:#f3f4f6;--nw:#2457d6;--px:#3a3f48;--sky:#ffffff}
+@supports (color:light-dark(#000,#fff)){:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaee);--mute:light-dark(#5b6270,#9aa1ad);
+--line:light-dark(#e3e6eb,#2a303a);--soft:light-dark(#f3f4f6,#1a1e26);
+--nw:light-dark(#2457d6,#7aa2ff);--px:light-dark(#3a3f48,#c9ced6);--sky:light-dark(#ffffff,#0f1217)}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--nw);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:700;font-size:20px;letter-spacing:-.01em}
+nav{display:flex;gap:2px;flex-wrap:wrap}
+nav a,nav button{font-size:15px;color:var(--mute);background:none;border:0;padding:10px;border-radius:8px;text-decoration:none;cursor:pointer}
+nav button{color:var(--ink)}
+nav a[aria-disabled]{cursor:default}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+.stage{display:flex;flex-direction:column;min-height:0;padding:12px 16px 14px}
+.scenes{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px}
+.pill{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 15px;min-height:40px;cursor:pointer;font-size:15px}
+.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill:disabled{cursor:default;color:var(--mute)}
+.pill small{font-size:13px;margin-left:4px}
+.view{position:relative;flex:1;min-height:320px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--sky)}
+.view canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.view.h::after,.view.v::after{content:"";position:absolute;background:var(--line);pointer-events:none}
+.view.h::after{top:0;bottom:0;left:50%;width:1px}
+.view.v::after{left:0;right:0;top:50%;height:1px}
+.tag{position:absolute;top:10px;left:12px;font-size:15px;font-weight:600;padding:4px 10px;border-radius:8px;background:color-mix(in srgb,var(--sky) 85%,transparent);pointer-events:none}
+.tag small{font-weight:400;color:var(--mute);margin-left:5px;font-size:13px}
+#ta{color:var(--nw)}#tb{color:var(--px)}
+.view.h #tb{left:calc(50% + 12px)}
+.view.v #tb{top:calc(50% + 10px)}
+.view.o #tb{display:none}
+.hint{position:absolute;right:12px;bottom:10px;font-size:13px;color:var(--mute);pointer-events:none;background:color-mix(in srgb,var(--sky) 85%,transparent);padding:2px 8px;border-radius:6px}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);margin:0}
+.time{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.play{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;cursor:pointer;flex:none}
+.play:disabled{opacity:.4;cursor:default}
+.play svg{width:18px;height:18px;fill:currentColor}
+#scrub{flex:1;min-width:140px;accent-color:var(--ink);height:28px}
+#tlab{font-variant-numeric:tabular-nums;color:var(--mute);font-size:15px;min-width:86px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:7px 12px;border-radius:8px;color:var(--mute);min-height:36px;cursor:pointer;font-size:15px}
+.seg [aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:10px}
+.stats div{border-top:1px solid var(--line);padding-top:8px}
+.stats small{display:block;font-size:13px;color:var(--mute)}
+.stats b{font-size:clamp(17px,2vw,22px);font-weight:600;font-variant-numeric:tabular-nums}
+.stats .wait{grid-column:1/-1;color:var(--mute);border:0;padding:10px 0}
+.stats .wait b{font-size:inherit;color:var(--ink)}
+.nw{color:var(--nw)}.px{color:var(--px)}
+.fine{font-size:13px;color:var(--mute);margin:8px 0 0}
+aside{border-left:1px solid var(--line);padding:0 16px 20px;overflow:auto}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:0 -16px 6px;padding:0 10px;overflow-x:auto}
+.tabs button{flex:none;border:0;background:none;padding:13px 6px 11px;color:var(--mute);border-bottom:2px solid transparent;font-size:15px;cursor:pointer}
+.tabs [aria-selected=true]{color:var(--ink);border-color:var(--ink);font-weight:600}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:18px 0 8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips .pill{padding:6px 14px}
+label.asset{display:block;font-size:15px;margin-top:12px}
+select{width:100%;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);margin-top:6px}
+.sl{margin:14px 0 0}
+.slh{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+output{color:var(--mute);font-variant-numeric:tabular-nums}
+.sl input{width:100%;accent-color:var(--nw);height:28px;margin:4px 0 0}
+.ticks{display:flex;justify-content:space-between;padding:0 8px}
+.ticks i{width:2px;height:6px;background:var(--line)}
+.acts{display:grid;gap:6px}
+.acts button{text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer;font-size:15px}
+.acts [aria-pressed=true]{border-color:var(--nw);box-shadow:0 0 0 1px var(--nw);font-weight:600}
+.run{width:100%;margin-top:20px;min-height:50px;border:0;border-radius:12px;background:var(--nw);color:#fff;font-weight:600;font-size:17px;cursor:pointer}
+:root[data-theme=dark] .run{color:#0f1217}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .run{color:#0f1217}}
+.plan p{margin:6px 0}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);max-width:min(460px,calc(100% - 32px));padding:18px 22px}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog h2{font-size:22px;margin:0 0 8px}
+dialog ol{padding-left:20px;margin:8px 0}
+dialog button{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:8px 16px;min-height:40px;cursor:pointer;margin-top:8px}
+@media(max-width:900px){
+ html,body{height:auto}body{display:block}
+ main{display:block}
+ .view{flex:none;height:min(118vw,560px)}
+ aside{border-left:0;border-top:1px solid var(--line)}
+ .hint{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">NeuWorld</div>
+ <nav>
+  <button id="how" type="button">How it works</button>
+  <a aria-disabled="true" title="Link added at release">Paper</a>
+  <a aria-disabled="true" title="Link added at release">Code</a>
+  <a aria-disabled="true" title="Link added at release">Model</a>
+  <a aria-disabled="true" title="Link added at release">Video</a>
+ </nav>
+</header>
+<main>
+ <section class="stage">
+  <div class="scenes" id="scenes" aria-label="Scenes"></div>
+  <div class="view h" id="view">
+   <canvas id="cv" aria-label="3D view of the scene, NeuWorld on one side and PhysX on the other"></canvas>
+   <p class="load" id="load">Loading the 3D view</p>
+   <div class="tag" id="ta">NeuWorld <small>predicted</small></div>
+   <div class="tag" id="tb">PhysX <small>simulated</small></div>
+   <div class="hint">Drag to turn · click an object · drag the blue dot to aim</div>
+  </div>
+  <div class="time">
+   <button class="play" id="play" type="button" aria-label="Play"></button>
+   <input type="range" id="scrub" min="0" max="4" step="0.01" value="0" aria-label="Time">
+   <span id="tlab">0.0 / 4.0 s</span>
+   <div class="seg" id="mode"><button type="button" data-m="side" aria-pressed="true">Side by side</button><button type="button" data-m="overlay" aria-pressed="false">Overlay</button></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <p class="fine">Placeholder motion and timings until the release.</p>
+ </section>
+ <aside>
+  <div class="tabs" role="tablist">
+   <button type="button" role="tab" data-tab="f" aria-selected="true">What happens?</button>
+   <button type="button" role="tab" data-tab="m" aria-selected="false">How heavy?</button>
+   <button type="button" role="tab" data-tab="b" aria-selected="false">What push?</button>
+  </div>
+  <div id="pf">
+   <h3>Object</h3>
+   <div class="chips" id="objs"></div>
+   <label class="asset" for="asset">Asset<select id="asset"></select></label>
+   <div id="props"></div>
+   <h3>Action</h3>
+   <div class="acts" id="acts"></div>
+   <div id="aprops"></div>
+   <button class="run" id="run" type="button">Run</button>
+   <p class="fine">Each slider has 5 settings, and every combination was computed ahead of time, so both answers load at once.</p>
+  </div>
+  <div id="pm" class="plan" hidden>
+   <h3>How heavy is it?</h3>
+   <p>Watch a short clip. NeuWorld guesses each object's mass from the motion alone, then the value PhysX used is revealed.</p>
+   <p class="fine">Planned for a later release.</p>
+  </div>
+  <div id="pb" class="plan" hidden>
+   <h3>What push gets it there?</h3>
+   <p>Drag an object to where it should end up. NeuWorld proposes the push, and PhysX replays it so you can see whether it works.</p>
+   <p class="fine">Planned for a later release.</p>
+  </div>
+ </aside>
+</main>
+<dialog id="dlg">
+ <h2>How it works</h2>
+ <ol>
+  <li>Pick a scene and click any object to change its asset, mass, friction or bounce.</li>
+  <li>Choose an action and set it with the sliders or the blue dot in the scene.</li>
+  <li>Press Run. NeuWorld's prediction plays next to the PhysX simulation of the same settings.</li>
+ </ol>
+ <p class="fine">NeuWorld is a learned simulator. PhysX is the physics engine its training data came from. Both answers were computed ahead of time and load as small files.</p>
+ <form method="dialog"><button>Close</button></form>
+</dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const G=9.81,N=12,W=.03,H=.16,DZ=.08,SP=.1,X0=-.9;
+const RX=-.6,RH=.45,RL=.7,AL=Math.atan2(RH,RL),BX=.35,BS=.2;
+const ballObj={label:'Ball',
+ assets:{'Billiard ball':{c:'#c1121f',r:.05,set:{mass:1,bounce:2}},'Bowling ball':{c:'#22304a',r:.075,set:{mass:4,bounce:0}},'Tennis ball':{c:'#c9dd3a',r:.045,set:{mass:0,bounce:4}}},
+ props:{mass:{label:'Mass',u:'kg',vals:[.06,.17,.5,1.5,5],d:1},bounce:{label:'Bounce',u:'',vals:[.1,.3,.5,.7,.9],d:2}}};
+const floorObj={label:'Floor',
+ assets:{'Wood':{c:'#e4d3b8',set:{friction:1}},'Tile':{c:'#eceef2',set:{friction:0}},'Carpet':{c:'#b9c2cc',set:{friction:4}}},
+ props:{friction:{label:'Friction',u:'',vals:[.1,.2,.3,.45,.6],d:1}}};
+const SC={
+ dominoes:{label:'Dominoes',T:4,start:1.5,
+  objs:{ball:ballObj,
+   dominoes:{label:'Dominoes',assets:{'Wooden':{c:'#c89f6d',set:{mass:1}},'Plastic':{c:'#ece6d6',set:{mass:0}},'Stone':{c:'#8d939c',set:{mass:3}}},
+    props:{mass:{label:'Mass each',u:'g',vals:[10,20,40,80,160],d:1}}},
+   floor:floorObj},
+  acts:{push:{label:'Push the ball',ps:{speed:{label:'Speed',u:'m/s',vals:[.4,.7,1,1.4,1.8],d:2},dir:{label:'Direction',u:'°',vals:[-6,-3,0,3,6],d:2}}},
+   tip:{label:'Tip the first domino',ps:{force:{label:'Force',u:'N',vals:[.05,.1,.2,.4,.8],d:2}}}}},
+ ramp:{label:'Ramp',T:4,start:1.3,
+  objs:{ball:ballObj,
+   box:{label:'Box',assets:{'Cardboard box':{c:'#b8895a',set:{mass:1}},'Wooden crate':{c:'#7d5532',set:{mass:3}}},
+    props:{mass:{label:'Mass',u:'kg',vals:[.2,.5,1,2,5],d:1}}},
+   floor:floorObj},
+  acts:{release:{label:'Release the ball',ps:{height:{label:'Start height',u:'m',vals:[.1,.2,.3,.4,.45],d:2}}},
+   shove:{label:'Push the box',ps:{speed:{label:'Speed',u:'m/s',vals:[.5,1,1.5,2,2.5],d:2}}}}},
+ pool:{label:'Pool',soon:1},room:{label:'Room',soon:1},stack:{label:'Stack',soon:1},rubble:{label:'Rubble',soon:1}
+};
+const st={scene:'dominoes',S:{},mode:'side',t:0,play:false,ran:true};
+function init(k){
+ if(st.S[k])return;
+ const S=SC[k],C={sel:'ball',act:Object.keys(S.acts)[0],asset:{},idx:{}};
+ for(const [o,O] of Object.entries(S.objs)){C.asset[o]=Object.keys(O.assets)[0];for(const [p,s] of Object.entries(O.props))C.idx[o+'-'+p]=s.d}
+ for(const [a,A] of Object.entries(S.acts))for(const [p,s] of Object.entries(A.ps))C.idx[a+'-'+p]=s.d;
+ st.S[k]=C;
+}
+const cur=()=>st.S[st.scene];
+const assetOf=o=>SC[st.scene].objs[o].assets[cur().asset[o]];
+const spec=k=>{const [o,p]=k.split('-'),S=SC[st.scene];return S.objs[o]?S.objs[o].props[p]:S.acts[o].ps[p]};
+const val=(o,p)=>spec(o+'-'+p).vals[cur().idx[o+'-'+p]];
+const fmt=(s,i)=>{const v=s.vals[i];return s.u==='°'?(v>0?'+':'')+v+'°':s.u?v+' '+s.u:String(v)};
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+
+/* Placeholder motion: simple formulas standing in for precomputed PhysX and NeuWorld files.
+   The NeuWorld version uses slightly different constants so the two answers differ a little. */
+function simDom(p,nw){
+ const k=nw?{dec:1.08,imp:.86,dt:1.12,fin:64,drift:.015}:{dec:1,imp:1,dt:1,fin:72,drift:0};
+ const r=p.r,a=p.mu*G*.15*k.dec,th=(p.th+(nw?.4:0))*Math.PI/180,ct=Math.cos(th),sn=Math.sin(th);
+ const D=(-W/2-r-X0)/ct,zHit=sn*D;
+ let tHit=1e9,vh=0,vd=0,t0=1e9,hit=false;
+ if(p.act==='push'&&p.v0*p.v0/(2*a)>D&&Math.abs(zHit)<DZ/2+r*.6){vh=Math.sqrt(p.v0*p.v0-2*a*D);tHit=(p.v0-vh)/a;hit=true;vd=(1+p.e)*p.mb/(p.mb+p.md)*vh*k.imp;t0=tHit}
+ if(p.act==='tip'){vd=p.F*.1/p.md*k.imp;t0=.3}
+ const falls=vd>.3,vb2=hit?(p.mb-p.e*p.md)/(p.mb+p.md)*vh:0,c=.8+.7*Math.sqrt(Math.min(vd,3)),dt=SP/c*k.dt;
+ const ball=t=>{let s=0;
+  if(p.act==='push'){
+   if(t<tHit){const u=Math.min(t,p.v0/a);s=p.v0*u-.5*a*u*u}
+   else{const u=t-tHit;
+    if(vb2>=0){const b=4*a,w=Math.min(u,vb2/b);s=D+Math.min(vb2*w-.5*b*w*w,.03)}
+    else{const v=-vb2,w=Math.min(u,v/a);s=D-(v*w-.5*a*w*w)}}}
+  const pp=[X0+ct*s,r,sn*s+k.drift*Math.min(s,1)];
+  return {p:pp,c:pp,ax:[sn,0,-ct],ang:s/r}};
+ const dom=(i,t)=>{let f=0;
+  if(t>=t0){
+   if(!falls){if(i===0){const u=(t-t0)/.5;if(u<1)f=8*Math.min(vd/.3,1)*Math.sin(Math.PI*u)}}
+   else{const u=(t-t0-i*dt)/.32;if(u>0)f=(i===N-1?90:k.fin)*Math.min(u*u,1)}}
+  const ph=f*Math.PI/180,x=i*SP+W/2;
+  return {p:[x,0,0],ax:[0,0,1],ang:-ph,c:[x-W/2*Math.cos(ph)+H*Math.sin(ph),W/2*Math.sin(ph)+H*Math.cos(ph),0]}};
+ return {at:t=>[ball(t),...Array.from({length:N},(_,i)=>dom(i,t))],down:falls?N:0};
+}
+function simRamp(p,nw){
+ const k=nw?{ar:.97,dec:1.1,imp:.9,box:1.12,yaw:5}:{ar:1,dec:1,imp:1,box:1,yaw:0};
+ const r=p.r,sA=Math.sin(AL),cA=Math.cos(AL),ar=5/7*G*sA*k.ar,af=p.mu*G*.15*k.dec,ab=p.mu*G*.5*k.box;
+ const d=p.h/sA,rel=p.act==='release',t1=rel?Math.sqrt(2*d/ar):1e9,v1=rel?ar*t1:0;
+ const xf0=RX+r*sA,xh=BX-BS/2-r,Dx=xh-xf0;
+ let tHit=1e9,vh=0,vB=0,tB=1e9,vb2=0;
+ if(rel&&v1*v1/(2*af)>Dx){vh=Math.sqrt(v1*v1-2*af*Dx);tHit=t1+(v1-vh)/af;vB=(1+p.e)*p.mb/(p.mb+p.mB)*vh*k.imp;tB=tHit;vb2=(p.mb-p.e*p.mB)/(p.mb+p.mB)*vh}
+ if(p.act==='shove'){vB=p.vB;tB=.3}
+ const tr=vB*vB/(2*ab);
+ const boxX=t=>{if(t<tB)return BX;const w=Math.min(t-tB,vB/ab);return BX+vB*w-.5*ab*w*w};
+ const ball=t=>{let x,y,s;
+  if(!rel||t<t1){const q=rel?Math.max(d-.5*ar*t*t,0):d;x=RX-q*cA+r*sA;y=q*sA+r*cA;s=d-q}
+  else{y=r;let fx;
+   if(t<tHit){const w=Math.min(t-t1,v1/af);fx=xf0+v1*w-.5*af*w*w}
+   else{const w=t-tHit;
+    if(vb2>=0){const u=Math.min(w,vb2/af);fx=Math.min(xh+vb2*u-.5*af*u*u,boxX(t)-BS/2-r)}
+    else{const v=-vb2,u=Math.min(w,v/af);fx=Math.max(xh-(v*u-.5*af*u*u),xf0)}}
+   x=fx;s=d+(fx-xf0)}
+  const pp=[x,y,nw?.012*Math.min(Math.max(t-.2,0),1):0];
+  return {p:pp,c:pp,ax:[0,0,-1],ang:s/r}};
+ const box=t=>{const x=boxX(t),u=tr>0?(x-BX)/tr:0;return {p:[x,0,0],ax:[0,1,0],ang:k.yaw*u*Math.PI/180,c:[x,BS/2,0]}};
+ return {at:t=>[ball(t),box(t)]};
+}
+function params(){
+ const C=cur(),r=assetOf('ball').r;
+ if(st.scene==='dominoes')return {r,act:C.act,mb:val('ball','mass'),e:val('ball','bounce'),md:val('dominoes','mass')/1000,mu:val('floor','friction'),v0:val('push','speed'),th:val('push','dir'),F:val('tip','force')};
+ return {r,act:C.act,mb:val('ball','mass'),e:val('ball','bounce'),mB:val('box','mass'),mu:val('floor','friction'),h:val('release','height'),vB:val('shove','speed')};
+}
+let sN,sP;
+function resim(){const p=params(),f=st.scene==='dominoes'?simDom:simRamp;sN=f(p,true);sP=f(p,false)}
+function metrics(){
+ const T=SC[st.scene].T,a0=sN.at(0),b0=sP.at(0),n=a0.length,sum=new Array(n).fill(0),mv=new Array(n).fill(0);let f=0;
+ for(let t=0;t<=T+1e-9;t+=1/15){const a=sN.at(t),b=sP.at(t);f++;
+  for(let i=0;i<n;i++){sum[i]+=dist(a[i].c,b[i].c);mv[i]=Math.max(mv[i],dist(a[i].c,a0[i].c),dist(b[i].c,b0[i].c))}}
+ let s=0,c=0;for(let i=0;i<n;i++)if(mv[i]>.01){s+=sum[i]/f;c++}
+ const gap=c?(100*s/c).toFixed(1)+' cm':'Nothing moves';
+ if(st.scene==='dominoes')return {gap,k:'Dominoes that fall',v:`<span class="nw">${sN.down}</span> vs <span class="px">${sP.down}</span> of ${N}`};
+ const e=x=>Math.round(100*(x.at(T)[1].p[0]-BX))+' cm';
+ return {gap,k:'How far the box slides',v:`<span class="nw">${e(sN)}</span> vs <span class="px">${e(sP)}</span>`};
+}
+function stats(){
+ const el=$('#stats');
+ if(!st.ran){el.innerHTML='<div class="wait">Settings changed. Press <b>Run</b> to load both answers.</div>';return}
+ const m=metrics();
+ el.innerHTML=[['Average gap to PhysX',m.gap],[m.k,m.v],['Time to compute','<span class="nw">0.06 s</span> vs <span class="px">14 s</span>']]
+  .map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('');
+}
+
+/* Panel */
+const slider=(k,s,i)=>`<div class="sl"><div class="slh"><label for="s-${k}">${s.label}</label><output id="o-${k}">${fmt(s,i)}</output></div><input type="range" id="s-${k}" data-k="${k}" min="0" max="${s.vals.length-1}" step="1" value="${i}"><div class="ticks">${s.vals.map(()=>'<i></i>').join('')}</div></div>`;
+function panel(){
+ const S=SC[st.scene],C=cur(),O=S.objs[C.sel];
+ $('#objs').innerHTML=Object.entries(S.objs).map(([k,o])=>`<button type="button" class="pill" data-o="${k}" aria-pressed="${k===C.sel}">${o.label}</button>`).join('');
+ $('#asset').innerHTML=Object.keys(O.assets).map(a=>`<option${a===C.asset[C.sel]?' selected':''}>${a}</option>`).join('');
+ $('#props').innerHTML=Object.entries(O.props).map(([p,s])=>slider(C.sel+'-'+p,s,C.idx[C.sel+'-'+p])).join('');
+ $('#acts').innerHTML=Object.entries(S.acts).map(([k,a])=>`<button type="button" data-a="${k}" aria-pressed="${k===C.act}">${a.label}</button>`).join('');
+ $('#aprops').innerHTML=Object.entries(S.acts[C.act].ps).map(([p,s])=>slider(C.act+'-'+p,s,C.idx[C.act+'-'+p])).join('');
+}
+function scenes(){
+ $('#scenes').innerHTML=Object.entries(SC).map(([k,s])=>`<button type="button" class="pill" data-s="${k}"${s.soon?' disabled':''} aria-pressed="${k===st.scene}">${s.label}${s.soon?'<small>soon</small>':''}</button>`).join('');
+}
+const icon={play:'<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>',pause:'<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'};
+function syncTime(){
+ const T=SC[st.scene].T,sc=$('#scrub');sc.max=T;sc.value=st.ran?st.t:0;sc.disabled=!st.ran;
+ $('#tlab').textContent=(st.ran?st.t:0).toFixed(1)+' / '+T.toFixed(1)+' s';
+ const pb=$('#play');pb.disabled=!st.ran;pb.innerHTML=st.play?icon.pause:icon.play;pb.setAttribute('aria-label',st.play?'Pause':'Play');
+}
+
+/* 3D view */
+if(typeof THREE==='undefined'){$('#load').textContent='The 3D view could not load. Check the connection and reload.';}
+else{
+const cv=$('#cv'),view=$('#view');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.01,60);
+const ctl=new THREE.OrbitControls(cam,cv);ctl.enableDamping=!matchMedia('(prefers-reduced-motion: reduce)').matches;ctl.maxPolarAngle=Math.PI*.49;ctl.minDistance=.6;ctl.maxDistance=8;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a8f99,.8));
+const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(-1.5,3.2,2.2);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:.5,far:10});sun.shadow.bias=-.0005;scene.add(sun);
+const stat=new THREE.Group(),gN=new THREE.Group(),gP=new THREE.Group(),ag=new THREE.Group();scene.add(stat,gN,gP,ag);
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+const css=v=>{probe.style.color=`var(${v})`;return new THREE.Color(getComputedStyle(probe).color)};
+const dark=()=>{const c=css('--bg');return c.r+c.g+c.b<1.5};
+const mat=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.65,metalness:0},o));
+let dirty=true,handle=null,split='h';
+function clean(g){for(const m of [...g.children]){g.remove(m);m.traverse(x=>{if(x.isMesh&&!(x.parent&&x.parent.type==='ArrowHelper')){x.geometry.dispose();x.material.dispose()}})}}
+function tagMesh(m,o){m.userData.o=o;m.castShadow=true;m.receiveShadow=true;return m}
+function mkBall(){
+ const a=assetOf('ball'),g=new THREE.Group();
+ g.add(tagMesh(new THREE.Mesh(new THREE.SphereGeometry(a.r,32,16),mat(a.c,{roughness:.35})),'ball'));
+ const band=tagMesh(new THREE.Mesh(new THREE.TorusGeometry(a.r*1.002,a.r*.09,8,40),mat('#f4f1ea',{roughness:.4})),'ball');band.rotation.y=Math.PI/2;g.add(band);
+ return g;
+}
+function addDyn(g){
+ g.add(mkBall());
+ if(st.scene==='dominoes'){
+  const c=assetOf('dominoes').c;
+  for(let i=0;i<N;i++){const pv=new THREE.Group(),m=tagMesh(new THREE.Mesh(new THREE.BoxGeometry(W,H,DZ),mat(c)),'dominoes');m.position.set(-W/2,H/2,0);pv.add(m);g.add(pv)}
+ }else{
+  const pv=new THREE.Group(),m=tagMesh(new THREE.Mesh(new THREE.BoxGeometry(BS,BS,BS),mat(assetOf('box').c,{roughness:.85})),'box');m.position.set(0,BS/2,0);pv.add(m);g.add(pv);
+ }
+}
+function build(){
+ [stat,gN,gP].forEach(clean);
+ const sky=css('--sky');R.setClearColor(sky);scene.fog=new THREE.Fog(sky,5,13);
+ const fc=new THREE.Color(assetOf('floor').c);if(dark())fc.multiplyScalar(.32);
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(30,30),mat(fc,{roughness:.95}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;fl.userData.o='floor';stat.add(fl);
+ const gc=css('--line'),grid=new THREE.GridHelper(30,60,gc,gc);grid.position.y=.0005;grid.material.transparent=true;grid.material.opacity=dark()?.35:.6;stat.add(grid);
+ if(st.scene==='ramp'){
+  const sh=new THREE.Shape();sh.moveTo(RX,0);sh.lineTo(RX-RL,0);sh.lineTo(RX-RL,RH);sh.closePath();
+  const rg=new THREE.ExtrudeGeometry(sh,{depth:.4,bevelEnabled:false});rg.translate(0,0,-.2);
+  const rm=new THREE.Mesh(rg,mat(dark()?'#5d6470':'#a9b0b9'));rm.castShadow=rm.receiveShadow=true;stat.add(rm);
+ }
+ addDyn(gN);addDyn(gP);ghost();hl();
+}
+function ghost(){const on=st.mode==='overlay';gP.traverse(m=>{if(m.isMesh){m.material.transparent=on;m.material.opacity=on?.3:1;m.material.depthWrite=!on;m.castShadow=!on;m.material.needsUpdate=true}})}
+function hl(){const c=css('--nw'),s=cur().sel;[gN,gP,stat].forEach(g=>g.traverse(m=>{if(m.isMesh&&m.material.emissive&&m.userData.o){m.material.emissive.copy(m.userData.o===s?c:new THREE.Color(0));m.material.emissiveIntensity=m.userData.o==='floor'?.06:.2}}));dirty=true}
+const v3=new THREE.Vector3();
+function apply(){
+ const t=st.ran?st.t:0;
+ [[gN,sN],[gP,sP]].forEach(([g,s])=>s.at(t).forEach((o,i)=>{const n=g.children[i];if(!n)return;n.position.set(o.p[0],o.p[1],o.p[2]);n.quaternion.setFromAxisAngle(v3.set(o.ax[0],o.ax[1],o.ax[2]).normalize(),o.ang)}));
+ ag.visible=!st.ran||(st.t<.02&&!st.play);
+}
+function updArrow(){
+ clean(ag);handle=null;
+ const C=cur(),r=assetOf('ball').r,col=css('--nw'),k=n=>.1+.07*C.idx[n];let o,d,len,hp=null;
+ if(st.scene==='dominoes'&&C.act==='push'){const th=val('push','dir')*Math.PI/180;d=new THREE.Vector3(Math.cos(th),0,Math.sin(th));len=k('push-speed');o=new THREE.Vector3(X0,r,0).addScaledVector(d,r+.01);hp=o.clone().addScaledVector(d,len)}
+ else if(st.scene==='dominoes'){len=k('tip-force');d=new THREE.Vector3(1,0,0);o=new THREE.Vector3(-W/2-.02-len,H*.85,0);hp=o.clone()}
+ else if(C.act==='shove'){len=k('shove-speed');d=new THREE.Vector3(1,0,0);o=new THREE.Vector3(BX-BS/2-.02-len,BS/2,0);hp=o.clone()}
+ else{const q=val('release','height')/Math.sin(AL),cA=Math.cos(AL),sA=Math.sin(AL);d=new THREE.Vector3(cA,-sA,0);len=.16;o=new THREE.Vector3(RX-q*cA+r*sA,q*sA+r*cA,0).addScaledVector(d,r+.01)}
+ ag.add(new THREE.ArrowHelper(d,o,len,col,.05,.035));
+ if(hp){handle=new THREE.Mesh(new THREE.SphereGeometry(.028,16,8),new THREE.MeshBasicMaterial({color:col}));handle.position.copy(hp);ag.add(handle)}
+ dirty=true;
+}
+function layout(w,h){if(st.mode==='overlay')return [{x:0,y:0,w,h}];return w/h>=1.1?[{x:0,y:0,w:w/2,h},{x:w/2,y:0,w:w/2,h}]:[{x:0,y:0,w,h:h/2},{x:0,y:h/2,w,h:h/2}]}
+function fit(){
+ const w=cv.clientWidth||600,h=cv.clientHeight||400,v=layout(w,h)[0],a=v.w/v.h;
+ const tg=st.scene==='ramp'?new THREE.Vector3(-.5,.12,0):new THREE.Vector3(.12,.06,0);
+ const d=Math.min(Math.max(3.5/Math.pow(a,.8),2.8),7);
+ cam.position.copy(tg).add(new THREE.Vector3(-.3,.62,1).normalize().multiplyScalar(d));ctl.target.copy(tg);ctl.update();dirty=true;
+}
+function draw(){
+ const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+ const pr=R.getPixelRatio();if(cv.width!==Math.round(w*pr)||cv.height!==Math.round(h*pr))R.setSize(w,h,false);
+ const vps=layout(w,h),ns=st.mode==='overlay'?'o':(w/h>=1.1?'h':'v');
+ if(ns!==split){split=ns;view.className='view '+ns}
+ R.setScissorTest(true);
+ vps.forEach((v,i)=>{const y=h-v.y-v.h;R.setViewport(v.x,y,v.w,v.h);R.setScissor(v.x,y,v.w,v.h);cam.aspect=v.w/v.h;cam.updateProjectionMatrix();
+  if(vps.length===1){gN.visible=gP.visible=true}else{gN.visible=i===0;gP.visible=i===1}
+  R.render(scene,cam)});
+}
+/* pointer: click to select, drag the blue dot to aim */
+const ray=new THREE.Raycaster(),nd=new THREE.Vector2();let down=null,drag=false;
+function pick(e){
+ const b=cv.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,vps=layout(b.width,b.height);
+ let i=0;if(vps.length>1)i=vps[1].x>0?(x>vps[1].x?1:0):(y>vps[1].y?1:0);
+ const v=vps[i];nd.set((x-v.x)/v.w*2-1,-((y-v.y)/v.h)*2+1);cam.aspect=v.w/v.h;cam.updateProjectionMatrix();ray.setFromCamera(nd,cam);
+ return vps.length>1?i:-1;
+}
+const nearest=(vals,x)=>vals.reduce((b,v,i)=>Math.abs(v-x)<Math.abs(vals[b]-x)?i:b,0);
+const clampI=i=>Math.max(0,Math.min(4,i));
+function setIdx(k,i){const C=cur();if(C.idx[k]===i)return;C.idx[k]=i;const s=$('#s-'+k);if(s){s.value=i;$('#o-'+k).textContent=fmt(spec(k),i)}changed()}
+function aim(pt){
+ const C=cur();
+ if(st.scene==='dominoes'&&C.act==='push'){const r=assetOf('ball').r,dx=pt.x-X0,dz=pt.z;setIdx('push-dir',nearest(spec('push-dir').vals,Math.atan2(dz,dx)*180/Math.PI));setIdx('push-speed',clampI(Math.round((Math.hypot(dx,dz)-r-.01-.1)/.07)))}
+ else if(st.scene==='dominoes')setIdx('tip-force',clampI(Math.round((-W/2-.02-pt.x-.1)/.07)));
+ else if(C.act==='shove')setIdx('shove-speed',clampI(Math.round((BX-BS/2-.02-pt.x-.1)/.07)));
+}
+const planeY=()=>{const C=cur();return st.scene==='dominoes'?(C.act==='push'?assetOf('ball').r:H*.85):BS/2};
+cv.addEventListener('pointerdown',e=>{
+ down={x:e.clientX,y:e.clientY};
+ if(handle&&ag.visible){pick(e);if(ray.intersectObject(handle,false).length){drag=true;ctl.enabled=false;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'}}
+},{capture:true});
+cv.addEventListener('pointermove',e=>{
+ if(drag){pick(e);const pt=new THREE.Vector3();if(ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-planeY()),pt))aim(pt);return}
+ if(handle&&ag.visible&&e.buttons===0){pick(e);cv.style.cursor=ray.intersectObject(handle,false).length?'grab':'pointer'}
+});
+cv.addEventListener('pointerup',e=>{
+ if(drag){drag=false;ctl.enabled=true;cv.style.cursor='';return}
+ if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6){
+  const i=pick(e),hits=ray.intersectObjects([i===1?gP:gN,stat],true).filter(h=>h.object.userData.o);
+  if(hits.length)select(hits[0].object.userData.o);
+ }
+ down=null;
+});
+function select(o){cur().sel=o;panel();hl()}
+function changed(){st.ran=false;st.play=false;st.t=0;resim();updArrow();stats();syncTime();dirty=true}
+function go(k,first){
+ if(!SC[k]||SC[k].soon)return;
+ st.scene=k;init(k);scenes();panel();resim();build();updArrow();
+ if(first){st.ran=true;st.t=SC[k].start;st.play=false}else{st.ran=false;st.t=0;st.play=false}
+ stats();syncTime();fit();
+}
+/* events */
+$('#scenes').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b&&!b.disabled&&b.dataset.s!==st.scene)location.hash=b.dataset.s});
+addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(k!==st.scene)go(k)});
+const side=$('aside');
+side.addEventListener('click',e=>{
+ const o=e.target.closest('[data-o]'),a=e.target.closest('[data-a]'),tb=e.target.closest('[data-tab]');
+ if(o)select(o.dataset.o);
+ if(a&&a.dataset.a!==cur().act){cur().act=a.dataset.a;panel();changed()}
+ if(tb){side.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b===tb));['f','m','b'].forEach(x=>$('#p'+x).hidden=x!==tb.dataset.tab)}
+});
+side.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;cur().idx[k]=+e.target.value;$('#o-'+k).textContent=fmt(spec(k),+e.target.value);changed()});
+$('#asset').addEventListener('change',e=>{const C=cur(),o=C.sel;C.asset[o]=e.target.value;for(const [p,i] of Object.entries(assetOf(o).set||{}))C.idx[o+'-'+p]=i;panel();build();changed()});
+$('#run').addEventListener('click',()=>{st.ran=true;st.t=0;st.play=true;stats();syncTime();dirty=true});
+$('#play').addEventListener('click',()=>{if(!st.ran)return;const T=SC[st.scene].T;if(!st.play&&st.t>=T-.01)st.t=0;st.play=!st.play;syncTime();dirty=true});
+$('#scrub').addEventListener('input',e=>{st.t=+e.target.value;st.play=false;syncTime();dirty=true});
+$('#mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;st.mode=b.dataset.m;
+ $('#mode').querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ $('#ta').innerHTML=st.mode==='overlay'?'NeuWorld <small>solid</small> · PhysX <small>faint</small>':'NeuWorld <small>predicted</small>';
+ ghost();fit()});
+$('#how').addEventListener('click',()=>{try{$('#dlg').showModal()}catch(_){$('#dlg').setAttribute('open','')}});
+const retheme=()=>{build();updArrow();dirty=true};
+new MutationObserver(retheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme);
+const ro=new ResizeObserver(()=>{dirty=true});ro.observe(view);
+ctl.addEventListener('change',()=>{dirty=true});
+/* start */
+const h0=location.hash.slice(1);
+go(SC[h0]&&!SC[h0].soon?h0:'dominoes',true);
+$('#load').remove();
+let last=performance.now();
+function loop(now){
+ const dt=Math.min((now-last)/1000,.05);last=now;
+ if(st.play){const T=SC[st.scene].T;st.t+=dt;if(st.t>=T){st.t=T;st.play=false}syncTime();dirty=true}
+ if(ctl.update())dirty=true;
+ if(dirty){dirty=false;apply();draw()}
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+}
+}
+</script>
+</body>
+</html>
