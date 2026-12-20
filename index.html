@@ -8,13 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
+<script>(()=>{let t;try{t=localStorage.getItem("theme")}catch{}document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")})()</script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 </head>
 <body>
 <header>
  <b class="logo">NeuWorld</b>
  <div class="seg" id="tabs" role="tablist"><button type="button" role="tab" data-tab="predict" aria-selected="true">What happens?</button><button type="button" role="tab" data-tab="explain" aria-selected="false">What caused it?</button></div>
- <nav><button type="button" id="share">Copy link</button><button type="button" id="how">How it works</button></nav>
+ <nav><button type="button" id="share">Copy link</button><button type="button" id="how">How it works</button><button type="button" id="theme" aria-label="Dark mode"><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button></nav>
 </header>
 <main>
  <section class="shelf" id="shelf" aria-label="Scenes and objects">
@@ -47,7 +48,7 @@
  <p>Pick a room or start from an empty one. Drag things around, add more from the shelf, and change how heavy, grippy or bouncy they are. Give one or more objects a push, a throw or a drop, then press Run.</p>
  <p><b>PhysX</b> is a physics engine. It runs live in your own browser, so every room you build is really simulated. <b>NeuWorld</b> is a neural network trained on PhysX simulations. It looks at the start of the scene and predicts the whole motion in one step. It isn't shown here yet, because its first predictions in rooms like these are still too far from PhysX.</p>
  <h3>Credits</h3>
- <p class="fine">Furniture and household objects: <a href="https://aihabitat.org/datasets/replica_cad/">ReplicaCAD</a> by Meta, textures reduced in size, used under <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Floor and wood textures: <a href="https://polyhaven.com">Poly Haven</a>, CC0. Physics: <a href="https://github.com/fabmax/physx-js-webidl">physx-js-webidl</a> (MIT) with NVIDIA PhysX (BSD 3-clause). Drawing: <a href="https://threejs.org">three.js</a> (MIT).</p>
+ <p class="fine">Furniture and household objects: <a href="https://aihabitat.org/datasets/replica_cad/">ReplicaCAD</a> by Meta, textures reduced in size, used under <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Floor, wall and grass textures, views outside and photos in the frames: <a href="https://polyhaven.com">Poly Haven</a>, CC0. Physics: <a href="https://github.com/fabmax/physx-js-webidl">physx-js-webidl</a> (MIT) with NVIDIA PhysX (BSD 3-clause). Drawing: <a href="https://threejs.org">three.js</a> (MIT).</p>
  <form method="dialog"><button class="ghost">Close</button></form>
 </dialog>
 <script type="module" src="js/app.js"></script>

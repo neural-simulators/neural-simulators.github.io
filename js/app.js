@@ -4,6 +4,8 @@ import * as S from './scene.js';
 import { generate, liven, STYLES } from './layouts.js';
 import { View } from './view.js';
 const $ = s => document.querySelector(s), D2 = 180 / Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+/* light or dark */
+const theme = t => { const r = document.documentElement; if (t) { r.dataset.theme = t; try { localStorage.setItem('theme', t); } catch { /* private window */ } } const b = $('#theme'), to = r.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'; b.title = to; b.setAttribute('aria-label', to); }; theme(); $('#theme').onclick = () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 /* physics worker */
 const W = new Worker('js/worker.js', { type: 'module' }), jobs = new Map(); let jid = 0;
 W.onmessage = e => { const j = jobs.get(e.data.id); jobs.delete(e.data.id); e.data.err ? j[1](new Error(e.data.err)) : j[0](e.data.res); };
@@ -34,7 +36,7 @@ function shelf() {
   c.querySelectorAll('[data-room]').forEach(b => b.setAttribute('aria-pressed', b.dataset.room === st.room));
 }
 function docFor(k) { const t = TEMPLATES[k]; if (!t.seed) return S.fromTemplate(t); const d = generate(t.kind, t.seed); if (t.act) Object.assign(d.objs.find(o => o.act).act, t.act); return d; }
-const camFor = ({ w, d }) => { const s = Math.max(w / 6.4, d / 5); return [2.9 * s, 2.9 * s, 4.7 * s, .05, .4, -.45 * s]; };
+const camFor = ({ w, d, style }) => { const s = Math.max(w / 6.4, d / 5); return style === 'outdoor' ? [2.3 * s, 1.75 * s, 5 * s, 0, .75, -.5 * s] : [2.9 * s, 2.9 * s, 4.7 * s, .05, .4, -.45 * s]; };
 const moved = async (doc, T = 4) => S.summary(await phys('run', { ...S.toSpec(doc, T), hz: 240 }), doc).filter(x => x.move > .04).length;
 async function newLayout() { // random rooms until PhysX confirms one: nothing overlaps, nothing moves by itself, and the action sets things moving
   const k = TEMPLATES[st.room].kind; if (!k || st.busy) return; st.busy = true; buttons(); $('#shuffle').textContent = 'Arranging'; let best = null, top = -1;
@@ -155,11 +157,11 @@ function bind() {
 }
 let last = 0; function loop(now) { const dt = Math.min(.1, (now - last) / 1000); last = now; view.ctl.update();
   if (st.mode === 'watch') { const T = (st.run.frames - 1) / st.run.fps; if (st.play) { st.t += dt; if (st.t >= T) { st.t = T; st.play = false; icon(); } view.dirty = true; } $('#scrub').value = st.t; $('#tlab').textContent = st.t.toFixed(1) + ' s'; }
-  if (view.dirty) { view.dirty = false; view.render(st.mode === 'watch' ? [() => st.nw ? view.pose(st.doc, st.nw, st.t) : view.pose(st.doc, st.run, 0), () => view.pose(st.doc, st.run, st.t)] : [() => {}]); } requestAnimationFrame(loop); }
+  view.beat = (view.beat || 0) + 1; if (view.dirty) { view.dirty = false; view.render(st.mode === 'watch' ? [() => st.nw ? view.pose(st.doc, st.nw, st.t) : view.pose(st.doc, st.run, 0), () => view.pose(st.doc, st.run, st.t)] : [() => {}]); } requestAnimationFrame(loop); }
 async function main() {
   S.setColliders(await (await fetch('assets/colliders.json')).json()); view = new View($('#cv')); bind(); let k = 'living', doc = null;
   try { if (location.hash.startsWith('#r=')) [k, doc] = unpack(location.hash.slice(3)); else if (TEMPLATES[location.hash.slice(1)]) k = location.hash.slice(1); else { const s = JSON.parse(localStorage.getItem('room')); if (s && TEMPLATES[s.room] && s.doc.objs.every(o => ITEMS[o.id])) { k = s.room; doc = s.doc; } } } catch { toast('That link could not be read, so here is the living room.'); }
-  openRoom(k, doc); await view.ready(st.doc.objs); $('#load').remove(); requestAnimationFrame(loop); document.body.dataset.ready = 1; phys('ping').catch(e => toast('PhysX could not start in this browser: ' + e.message, 0));
+  openRoom(k, doc); await view.ready(st.doc.objs); view.shade.choose(() => view.render([() => {}])); view.dirty = true; $('#load').remove(); requestAnimationFrame(loop); document.body.dataset.ready = 1; phys('ping').catch(e => toast('PhysX could not start in this browser: ' + e.message, 0));
 }
 main().catch(e => { const l = $('#load'); if (l) l.textContent = 'The 3D view could not start. Please try a recent version of Chrome, Edge, Firefox or Safari.'; console.error(e); });
 window.portal = { st, get view() { return view; }, openRoom, run, refresh, newLayout, rooms: Object.keys(TEMPLATES) };
