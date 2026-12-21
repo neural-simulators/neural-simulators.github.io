@@ -54,6 +54,11 @@ export function createEngine(P) {
       }
       scene.addActor(a); actors.push(a);
     }
+    if (spec.settle) { // objects are placed a few mm above what carries them: let them come to rest first. Whatever really falls or rolls away starts where it was put, so that this is seen
+      const at = () => actors.map(a => { const s = a.getGlobalPose(), p = s.get_p(), q = s.get_q(); return [[p.get_x(), p.get_y(), p.get_z()], [q.get_x(), q.get_y(), q.get_z(), q.get_w()]]; }), was = at(), held = spec.bodies.map((b, i) => b.held && !b.fixed ? actors[i] : null).filter(Boolean), zero = V(0, 0, 0);
+      held.forEach(a => a.setActorFlag(P.PxActorFlagEnum.eDISABLE_GRAVITY, true)); for (let k = 0; k < spec.settle * hz; k++) { scene.simulate(1 / hz); scene.fetchResults(true); } held.forEach(a => a.setActorFlag(P.PxActorFlagEnum.eDISABLE_GRAVITY, false));
+      const fell = at().map(([p, q], i) => Math.hypot(...p.map((x, j) => x - was[i][0][j])) > .03 || Math.abs(q.reduce((s, x, j) => s + x * was[i][1][j], 0)) < .9986);
+      spec.bodies.forEach((b, i) => { if (b.fixed) return; const a = actors[i]; if (fell[i]) { const t = pose(...was[i]); a.setGlobalPose(t); P.destroy(t); } a.setLinearVelocity(zero); a.setAngularVelocity(zero); }); free(zero); }
     // the pusher of the training data: a 10 x 10 x 12 cm block of 80 g on a straight rail of 0.5 m, driven by a constant force for 0.4 s; it touches only its target
     let joint = null, push = null; const tl = spec.tool;
     if (tl) { const t = pose(tl.p, tl.q), a = phys.createRigidDynamic(t), m = material(.35, .05), id = pose([0, 0, 0], [0, 0, 0, 1]), sp = new P.PxSpring(0, 0), lim = new P.PxJointLinearLimitPair(0, .5, sp); mats.push(m); addShapes(a, { shape: 'box', half: [.05, .05, .06] }, m, only);
