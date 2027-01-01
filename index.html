@@ -28,15 +28,17 @@
    <canvas id="cv" tabindex="0" aria-label="3D room. Drag an object to move it, drag the floor to look around."></canvas>
    <p class="load" id="load">Loading the room</p>
    <div class="tag" id="tagN">NeuWorld</div><div class="tag" id="tagP">PhysX</div>
-   <div class="wait" id="nwCard"><b>NeuWorld isn't shown yet</b><span>Its first predictions in these rooms are still too far off. We're working on it.</span></div>
+   <div class="wait" id="nwCard"><b>NeuWorld is coming soon</b><span>Our neural network will predict the same motion here. For now you see PhysX.</span></div>
    <div class="tools" id="tools" hidden><button type="button" data-t="left" title="Turn left (Q)">Turn left</button><button type="button" data-t="right" title="Turn right (E)">Turn right</button><button type="button" data-t="lay" id="layBtn">Lay flat</button><button type="button" data-t="copy" title="Duplicate (D)">Duplicate</button><button type="button" data-t="del" title="Delete">Delete</button></div>
    <p class="toast" id="toast" role="status" hidden></p>
   </div>
   <div class="bar">
    <button type="button" class="run" id="run">Run</button>
+   <button type="button" class="ghost" id="again" hidden>Play again</button>
    <button type="button" class="ghost" id="edit" hidden>Back to editing</button>
    <button type="button" class="ghost" id="shuffle">New layout</button><button type="button" class="ghost" id="undo" aria-label="Undo">Undo</button><button type="button" class="ghost" id="redo" aria-label="Redo">Redo</button>
    <div class="time" id="time" hidden><button type="button" class="ghost sq" id="play" aria-label="Pause"></button><input type="range" id="scrub" min="0" max="6" step="0.0167" value="0" aria-label="Time"><span id="tlab">0.0 s</span></div>
+   <div class="seg" id="pace" hidden></div>
    <div class="seg" id="layout" hidden><button type="button" data-l="both" aria-pressed="true">Side by side</button><button type="button" data-l="one" aria-pressed="false">PhysX only</button></div>
   </div>
   <p class="line" id="line"></p>
@@ -46,7 +48,8 @@
 <dialog id="dlg">
  <h2>How it works</h2>
  <p>Pick a room or start from an empty one. Drag things around, add more from the shelf, and change how heavy, grippy or bouncy they are. Give one or more objects a push, a throw or a drop, then press Run.</p>
- <p><b>PhysX</b> is a physics engine. It runs live in your own browser, so every room you build is really simulated. <b>NeuWorld</b> is a neural network trained on PhysX simulations. It looks at the start of the scene and predicts the whole motion in one step. It isn't shown here yet, because its first predictions in rooms like these are still too far from PhysX.</p>
+ <p><b>PhysX</b> is a physics engine. It runs live in your own browser, so every room you build is really simulated. <b>NeuWorld</b> is our neural network. It starts from the same room and predicts the motion. It is not online yet, because it needs a server with a graphics card. We are setting that up.</p>
+ <p><b>What caused it?</b> You choose how an object moves, and PhysX finds a push or throw that makes that motion. NeuWorld will then get only the motion and work out what caused it.</p>
  <h3>Credits</h3>
  <p class="fine">Furniture and household objects: <a href="https://aihabitat.org/datasets/replica_cad/">ReplicaCAD</a> by Meta, textures reduced in size, used under <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Floor, wall and grass textures, views outside and photos in the frames: <a href="https://polyhaven.com">Poly Haven</a>, CC0. Physics: <a href="https://github.com/fabmax/physx-js-webidl">physx-js-webidl</a> (MIT) with NVIDIA PhysX (BSD 3-clause). Drawing: <a href="https://threejs.org">three.js</a> (MIT).</p>
  <form method="dialog"><button class="ghost">Close</button></form>

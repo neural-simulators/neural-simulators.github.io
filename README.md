@@ -4,7 +4,7 @@ Source of https://neural-simulators.github.io/, the NeuWorld portal. Visitors op
 objects (weight, grip, bounce), push, throw or drop them, and watch what happens.
 
 - **PhysX** runs live in the visitor's browser (WebAssembly, `js/sim.js`, `js/worker.js`), so any room can be simulated.
-- **NeuWorld** is not connected yet. Its pane says so. No placeholder numbers are shown.
+- **NeuWorld** is our neural network. It is not online yet, and its pane says so. No placeholder numbers are shown.
 - **What caused it?** The visitor picks an object and a motion. PhysX searches for a push or throw that produces it, so every motion is
   physically possible and the real cause is known.
 
